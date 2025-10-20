@@ -1,0 +1,27 @@
+
+name: _reusable-codeql
+on:
+  workflow_call: {}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Init CodeQL (C# + JS)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp,javascript
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:multi"
