@@ -1,43 +1,82 @@
 name: CI - develop
+
 on:
   push:
     branches: [ "develop" ]
 
 permissions:
-  contents: read
-  packages: write
+  contents: write
+  security-events: write
+  packages: read
 
 jobs:
   prepare:
-    # 13 Job de vérification
     uses: ./.github/workflows/_reusable-checks.yml
+    #inputs for the reuasable job
     with:
-      run-build: ""
-      run-tests: ""
+      node-version: "lts/*"
+      dotnet-version: "8.0.x"
+      frontend-dir: "src/web-game" 
+      run-build-frontend: "npm run build --if-present"
+      run-tests-frontend: "npm test --if-present"
+      run-tests-dotnet: "true"
 
   codeql:
-    # 16 la suite dépendre le CI de CodeQL
     needs: prepare
-    uses: ./.github/workflows/codeql_reusable.yml   # on crée ce fichier en (12)
+    uses: ./.github/workflows/codeql_reusable.yml
     secrets: inherit
 
   ci:
-    # 16 PLUS TARD ajoute needs: codeql
-    needs: prepare
+    needs: codeql
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # artefact d’intégration 
-      - name: Pack artefact d'intégration
+      # Build & package the .NET web app
+      - name: Publish .NET web app
         run: |
-          mkdir -p dist
-          # TODO: copier le build réel (binaires/bundles)
-          echo "integration $(date)" > dist/README.txt
-          tar czf integration-artifact.tgz dist
-
-      - name: Upload artefact "stages"
+          dotnet publish --configuration Release -o publish
+          tar czf dotnet-publish.tgz publish
+    
+      - name: Upload integration artifacts
         uses: actions/upload-artifact@v4
         with:
           name: stages-integration-${{ github.sha }}
-          path: integration-artifact.tgz
+          path: |
+            dotnet-publish.tgz
+            frontend-dist.tgz
+          if-no-files-found: ignore
+
+  release-draft:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: v
+        run: |
+          VER=$(tr -d ' \n' < VERSION)
+          echo "ver=$VER" >> $GITHUB_OUTPUT
+
+      - name: Create alpha tag
+        run: |
+          TAG="v${{ steps.v.outputs.ver }}-alpha.${{ github.run_number }}"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git tag -a "$TAG" -m "Draft alpha $TAG"
+          git push origin "$TAG"
+
+      - name: Create/Update Draft Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.ver }}-alpha.${{ github.run_number }}
+          name: Draft v${{ steps.v.outputs.ver }}-alpha.${{ github.run_number }}
+          draft: true
+          prerelease: false
+          files: |
+            dotnet-publish.tgz
+            frontend-dist.tgz
