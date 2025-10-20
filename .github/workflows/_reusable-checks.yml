@@ -1,0 +1,45 @@
+
+name: _reusable-checks
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        required: false
+        type: string
+        default: "lts/*"
+      dotnet-version:
+        required: false
+        type: string
+        default: "8.0.x"
+      frontend-dir:
+        required: false
+        type: string
+        default: "."
+      run-build-frontend:
+        required: false
+        type: string
+        default: ""
+      run-tests-frontend:
+        required: false
+        type: string
+        default: ""
+      run-tests-dotnet:
+        required: false
+        type: string
+        default: ""
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Context & runner info
+        run: |
+          echo "::group::Context"
+          uname -a || true
+          node -v || true
+          dotnet --info || true
+          env | sort
+          echo "::endgroup::"

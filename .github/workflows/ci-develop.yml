@@ -1,0 +1,43 @@
+name: CI - develop
+on:
+  push:
+    branches: [ "develop" ]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  prepare:
+    # 13 Job de vérification
+    uses: ./.github/workflows/_reusable-checks.yml
+    with:
+      run-build: ""
+      run-tests: ""
+
+  codeql:
+    # 16 la suite dépendre le CI de CodeQL
+    needs: prepare
+    uses: ./.github/workflows/codeql_reusable.yml   # on crée ce fichier en (12)
+    secrets: inherit
+
+  ci:
+    # 16 PLUS TARD ajoute needs: codeql
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # artefact d’intégration 
+      - name: Pack artefact d'intégration
+        run: |
+          mkdir -p dist
+          # TODO: copier le build réel (binaires/bundles)
+          echo "integration $(date)" > dist/README.txt
+          tar czf integration-artifact.tgz dist
+
+      - name: Upload artefact "stages"
+        uses: actions/upload-artifact@v4
+        with:
+          name: stages-integration-${{ github.sha }}
+          path: integration-artifact.tgz
